@@ -1,0 +1,64 @@
+/*
+  Tokens da identidade visual 1.0.
+  Tema "papel" (creme) é o padrão; o editor usa [data-theme="editor"] (grafite).
+*/
+
+:root {
+  /* Marca */
+  --grain-laranja: #ff5722;
+  --grain-grafite: #181818;
+  --grain-creme: #f2efe7;
+  --grain-laranja-texto: #b93a14;
+
+  /* Ilustração (não usar na interface) */
+  --grain-ceu: #ee8551;
+  --grain-sol: #fce9be;
+  --grain-ameixa: #2b2329;
+
+  /* Tipografia */
+  --font-titulo: 'Space Grotesk', system-ui, sans-serif;
+  --font-texto: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --size-display: 120px;
+  --size-titulo-1: 48px;
+  --size-titulo-2: 28px;
+  --size-abertura: 18px;
+  --size-texto: 15px;
+  --size-valor: 13px;
+  --size-rotulo: 12px;
+
+  --tracking-titulo: -0.02em;
+  --tracking-rotulo: 0.08em;
+
+  /* Espaço e forma */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+
+  /* Tema papel */
+  --color-fundo: var(--grain-creme);
+  --color-painel: #e9e6de;
+  --color-texto: var(--grain-grafite);
+  --color-texto-secundario: #5e5a53;
+  --color-destaque: var(--grain-laranja-texto);
+  --color-linha: #d6d2c8;
+  --color-acao: var(--grain-laranja);
+  --color-acao-texto: var(--grain-grafite);
+}
+
+[data-theme='editor'] {
+  --color-fundo: var(--grain-grafite);
+  --color-painel: #232323;
+  --color-texto: var(--grain-creme);
+  --color-texto-secundario: #a8a49b;
+  --color-destaque: var(--grain-laranja);
+  --color-linha: #3a3a3a;
+}
