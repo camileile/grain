@@ -1,0 +1,21 @@
+# Node
+node_modules/
+dist/
+.vite/
+*.log
+
+# Rust
+target/
+engine/pkg/
+
+# Editores e sistema
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Ambiente
+.env
+.env.*
+!.env.example
