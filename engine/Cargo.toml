@@ -1,0 +1,19 @@
+[package]
+name = "grain-engine"
+version = "0.1.0"
+edition = "2024"
+description = "Motor de imagem do Grain: filtros em RGBA de 8 bits."
+license = "MIT"
+repository = "https://github.com/camileile/grain"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

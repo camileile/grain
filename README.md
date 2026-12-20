@@ -34,6 +34,24 @@ tests/   cenários de navegador e imagens de comparação
 docs/    decisões técnicas, medições e créditos
 ```
 
+## Como rodar
+
+Requisitos: Node 20+, Rust estável com o alvo `wasm32-unknown-unknown` e [wasm-pack](https://github.com/wasm-bindgen/wasm-pack).
+
+```
+rustup target add wasm32-unknown-unknown
+cd web
+npm install
+npm run dev
+```
+
+`npm run dev` e `npm run build` geram o pacote Wasm em `engine/pkg` antes de iniciar o Vite. Para rodar só os testes do motor:
+
+```
+cd engine
+cargo test
+```
+
 ## Licença
 
 [MIT](LICENSE)
