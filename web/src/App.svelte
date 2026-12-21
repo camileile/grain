@@ -307,6 +307,7 @@
   .canvas-area {
     position: relative;
     display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     place-items: center;
     background: var(--color-painel);
     border-radius: var(--radius-md);
@@ -358,8 +359,10 @@
   }
 
   .preview {
-    max-width: 100%;
-    max-height: 100%;
+    grid-area: 1 / 1;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
     object-fit: contain;
   }
 
