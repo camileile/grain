@@ -35,7 +35,7 @@ Em desenvolvimento. Ainda não há versão publicada.
 
 ## Privacidade
 
-A prévia da imagem de exemplo roda localmente. A exportação sem metadados de localização é um objetivo para a primeira versão.
+A foto aberta é lida e decodificada no próprio navegador e fica só na memória da aba. Antes de decodificar, o Grain confere o formato pela assinatura do arquivo (JPEG, PNG ou WebP estático), o tamanho (até 20 MB) e as dimensões (até 12 MP e 8.192 px por lado). A exportação sem metadados de localização é um objetivo para a primeira versão.
 
 ## Como rodar
 
@@ -48,11 +48,13 @@ npm install
 npm run dev
 ```
 
-`npm run dev` e `npm run build` geram o pacote Wasm em `engine/pkg` antes de iniciar o Vite. Para rodar só os testes do motor:
+`npm run dev` e `npm run build` geram o pacote Wasm em `engine/pkg` antes de iniciar o Vite.
+
+Testes:
 
 ```
-cd engine
-cargo test
+cd engine && cargo test   # motor em Rust
+cd web && npm test        # leitura e validação de arquivos
 ```
 
 ## Licença

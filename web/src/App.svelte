@@ -5,6 +5,9 @@
   import { dimensions, signed } from './lib/format'
   import { drawSample, SAMPLE_NAME } from './lib/sample'
   import { grayscale } from './lib/engine'
+  import Notice from './lib/Notice.svelte'
+  import { openFile, orientation } from './lib/files/open'
+  import { ACCEPT } from './lib/files/validate'
 
   let original = $state.raw<ImageData | null>(null)
   let fileName = $state('')
@@ -12,16 +15,82 @@
   let engineMs = $state<number | null>(null)
   let engineError = $state('')
   let canvas = $state<HTMLCanvasElement>()
+  let fileInput = $state<HTMLInputElement>()
+  let opening = $state('')
+  let openError = $state('')
+  let dragDepth = $state(0)
+  let dragging = $derived(dragDepth > 0)
 
   let hasImage = $derived(original !== null)
 
   // Histórico, ajustes e exportação ainda não estão ligados ao motor.
   const controlsReady = false
 
-  function openSample() {
-    original = drawSample()
-    fileName = SAMPLE_NAME
+  function show(pixels: ImageData, name: string) {
+    original = pixels
+    fileName = name
     mono = false
+    openError = ''
+  }
+
+  function openSample() {
+    show(drawSample(), SAMPLE_NAME)
+  }
+
+  // Um erro mantém a foto anterior aberta.
+  async function open(file: File) {
+    opening = file.name
+    openError = ''
+    try {
+      const result = await openFile(file)
+      if (result.ok) show(result.image.pixels, result.image.name)
+      else openError = result.message
+    } finally {
+      opening = ''
+    }
+  }
+
+  const carriesFiles = (event: DragEvent) =>
+    event.dataTransfer?.types.includes('Files') ?? false
+
+  function onDragEnter(event: DragEvent) {
+    if (!carriesFiles(event)) return
+    event.preventDefault()
+    dragDepth += 1
+  }
+
+  function onDragOver(event: DragEvent) {
+    if (!carriesFiles(event)) return
+    event.preventDefault()
+    event.dataTransfer!.dropEffect = 'copy'
+  }
+
+  function onDragLeave(event: DragEvent) {
+    if (!carriesFiles(event)) return
+    dragDepth = Math.max(0, dragDepth - 1)
+  }
+
+  function onDrop(event: DragEvent) {
+    if (!carriesFiles(event)) return
+    event.preventDefault()
+    dragDepth = 0
+    const files = event.dataTransfer!.files
+    if (files.length > 1) {
+      openError = 'Solte uma foto por vez. O Grain edita uma imagem de cada vez.'
+      return
+    }
+    if (files[0]) open(files[0])
+  }
+
+  function chooseFile() {
+    fileInput?.click()
+  }
+
+  function onFileChosen(event: Event) {
+    const input = event.currentTarget as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = ''
+    if (file) open(file)
   }
 
   // Redesenha a prévia sempre a partir do original.
@@ -63,10 +132,29 @@
   let grain = $state(0)
 </script>
 
+<svelte:window
+  ondragenter={onDragEnter}
+  ondragover={onDragOver}
+  ondragleave={onDragLeave}
+  ondrop={onDrop}
+/>
+
 <div class="editor">
   <header class="topbar">
     <Signature height={26} />
     <span class="filename valor">{hasImage ? fileName : 'Nenhuma foto'}</span>
+    {#if hasImage}
+      <button class="ghost" onclick={chooseFile}>Abrir foto</button>
+    {/if}
+    <input
+      bind:this={fileInput}
+      type="file"
+      accept={ACCEPT}
+      onchange={onFileChosen}
+      class="visually-hidden"
+      tabindex="-1"
+      aria-hidden="true"
+    />
 
     <nav class="history" aria-label="Histórico">
       <button class="ghost" disabled={!controlsReady}>Desfazer</button>
@@ -78,7 +166,17 @@
 
   <main class="workspace">
     <section class="stage" aria-label="Prévia">
-      <div class="canvas-area">
+      <div class={['canvas-area', { dragging }]}>
+        {#if dragging}
+          <div class="drop-hint" aria-hidden="true">
+            <span class="rotulo">Soltar para abrir</span>
+          </div>
+        {/if}
+        {#if openError}
+          <div class="notice-slot">
+            <Notice message={openError} onclose={() => (openError = '')} />
+          </div>
+        {/if}
         {#if hasImage}
           <canvas bind:this={canvas} class="preview" aria-label="Prévia de {fileName}"></canvas>
         {:else}
@@ -87,10 +185,13 @@
             <p class="lead">Editar uma foto no navegador sem enviar o arquivo.</p>
             <Ruler />
             <div class="actions">
-              <button class="primary">Abrir foto</button>
+              <button class="primary" onclick={chooseFile}>Abrir foto</button>
               <button class="secondary" onclick={openSample}>Usar imagem de exemplo</button>
             </div>
-            <p class="hint">JPEG, PNG ou WebP · até 20 MB · até 12 MP</p>
+            <p class="hint">
+              Ou arraste a foto para cá.<br />
+              JPEG, PNG ou WebP · até 20 MB · até 12 MP
+            </p>
           </div>
         {/if}
       </div>
@@ -100,7 +201,11 @@
         <span class="muted valor">
           {original ? dimensions(original.width, original.height) : '—'}
         </span>
+        {#if original}
+          <span class="muted">{orientation(original.width, original.height)}</span>
+        {/if}
         <span class="spacer"></span>
+        <span class="muted" aria-live="polite">{opening ? `Abrindo ${opening}` : ''}</span>
         {#if engineError}
           <span class="error" role="alert">{engineError}</span>
         {:else if engineMs !== null}
@@ -249,7 +354,9 @@
   }
 
   .canvas-area {
+    position: relative;
     display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     place-items: center;
     background: var(--color-painel);
     border-radius: var(--radius-md);
@@ -292,9 +399,36 @@
     color: var(--color-texto-secundario);
   }
 
+  .canvas-area.dragging {
+    outline: 2px dashed var(--color-destaque);
+    outline-offset: -2px;
+  }
+
+  .drop-hint {
+    position: absolute;
+    inset: 0;
+    place-self: stretch;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--color-fundo) 70%, transparent);
+    color: var(--color-destaque);
+    pointer-events: none;
+  }
+
+  .notice-slot {
+    position: absolute;
+    top: var(--space-4);
+    left: var(--space-4);
+    right: var(--space-4);
+    z-index: 1;
+  }
+
   .preview {
-    max-width: 100%;
-    max-height: 100%;
+    grid-area: 1 / 1;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
     object-fit: contain;
   }
 
