@@ -18,6 +18,8 @@
   let fileInput = $state<HTMLInputElement>()
   let opening = $state('')
   let openError = $state('')
+  let dragDepth = $state(0)
+  let dragging = $derived(dragDepth > 0)
 
   let hasImage = $derived(original !== null)
 
@@ -46,6 +48,38 @@
     } finally {
       opening = ''
     }
+  }
+
+  const carriesFiles = (event: DragEvent) =>
+    event.dataTransfer?.types.includes('Files') ?? false
+
+  function onDragEnter(event: DragEvent) {
+    if (!carriesFiles(event)) return
+    event.preventDefault()
+    dragDepth += 1
+  }
+
+  function onDragOver(event: DragEvent) {
+    if (!carriesFiles(event)) return
+    event.preventDefault()
+    event.dataTransfer!.dropEffect = 'copy'
+  }
+
+  function onDragLeave(event: DragEvent) {
+    if (!carriesFiles(event)) return
+    dragDepth = Math.max(0, dragDepth - 1)
+  }
+
+  function onDrop(event: DragEvent) {
+    if (!carriesFiles(event)) return
+    event.preventDefault()
+    dragDepth = 0
+    const files = event.dataTransfer!.files
+    if (files.length > 1) {
+      openError = 'Solte uma foto por vez. O Grain edita uma imagem de cada vez.'
+      return
+    }
+    if (files[0]) open(files[0])
   }
 
   function chooseFile() {
@@ -98,6 +132,13 @@
   let grain = $state(0)
 </script>
 
+<svelte:window
+  ondragenter={onDragEnter}
+  ondragover={onDragOver}
+  ondragleave={onDragLeave}
+  ondrop={onDrop}
+/>
+
 <div class="editor">
   <header class="topbar">
     <Signature height={26} />
@@ -125,7 +166,12 @@
 
   <main class="workspace">
     <section class="stage" aria-label="Prévia">
-      <div class="canvas-area">
+      <div class={['canvas-area', { dragging }]}>
+        {#if dragging}
+          <div class="drop-hint" aria-hidden="true">
+            <span class="rotulo">Soltar para abrir</span>
+          </div>
+        {/if}
         {#if openError}
           <div class="notice-slot">
             <Notice message={openError} onclose={() => (openError = '')} />
@@ -142,7 +188,10 @@
               <button class="primary" onclick={chooseFile}>Abrir foto</button>
               <button class="secondary" onclick={openSample}>Usar imagem de exemplo</button>
             </div>
-            <p class="hint">JPEG, PNG ou WebP · até 20 MB · até 12 MP</p>
+            <p class="hint">
+              Ou arraste a foto para cá.<br />
+              JPEG, PNG ou WebP · até 20 MB · até 12 MP
+            </p>
           </div>
         {/if}
       </div>
@@ -348,6 +397,23 @@
     font-family: var(--font-mono);
     font-size: var(--size-valor);
     color: var(--color-texto-secundario);
+  }
+
+  .canvas-area.dragging {
+    outline: 2px dashed var(--color-destaque);
+    outline-offset: -2px;
+  }
+
+  .drop-hint {
+    position: absolute;
+    inset: 0;
+    place-self: stretch;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--color-fundo) 70%, transparent);
+    color: var(--color-destaque);
+    pointer-events: none;
   }
 
   .notice-slot {
