@@ -2,9 +2,21 @@
 
 Da foto ao efeito de filme, direto no navegador.
 
-O Grain transforma fotos em estéticas de filme e pixel art sem enviar o arquivo para um servidor. A interface é feita em Svelte e o motor que mexe nos pixels é escrito em Rust e compilado para WebAssembly.
+O Grain é um editor de fotos em desenvolvimento. A interface em Svelte desenha a prévia no Canvas e um motor em Rust compilado para WebAssembly processa os pixels no navegador.
 
 `RUST / WEBASSEMBLY / SVELTE / CANVAS`
+
+![Grain com a cena farol.png no Canvas e os ajustes à direita.](docs/interface.jpg)
+
+## Do farol colorido à escala de cinza
+
+Comece por **Usar imagem de exemplo**. A cena do farol é desenhada no próprio navegador, então dá para testar a prévia sem escolher um arquivo pessoal.
+
+1. [App.svelte](web/src/App.svelte) guarda os pixels originais e redesenha o Canvas quando o modo muda.
+2. [engine.ts](web/src/lib/engine.ts) inicializa o WebAssembly uma vez e entrega uma cópia da imagem ao filtro.
+3. [filters.rs](engine/src/filters.rs) calcula a luminância com pesos inteiros da Rec. 709. Desligar o filtro volta às cores originais.
+
+A régua, a barra de dimensões e a indicação de tempo separam o que muda na imagem do que acontece no motor. A exportação, o histórico e os demais ajustes ainda estão em desenvolvimento.
 
 ## Status
 
@@ -23,16 +35,7 @@ Em desenvolvimento. Ainda não há versão publicada.
 
 ## Privacidade
 
-A foto fica só na memória da aba. Nada é enviado para servidor e o arquivo exportado sai sem os dados de localização da câmera.
-
-## Estrutura
-
-```
-web/     interface em Svelte, Canvas e Worker
-engine/  biblioteca Rust e integração com Wasm
-tests/   cenários de navegador e imagens de comparação
-docs/    decisões técnicas, medições e créditos
-```
+A prévia da imagem de exemplo roda localmente. A exportação sem metadados de localização é um objetivo para a primeira versão.
 
 ## Como rodar
 
