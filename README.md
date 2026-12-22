@@ -16,7 +16,9 @@ Comece por **Usar imagem de exemplo**. A cena do farol é desenhada no próprio 
 2. [engine.ts](web/src/lib/engine.ts) inicializa o WebAssembly uma vez e entrega uma cópia da imagem ao filtro.
 3. [filters.rs](engine/src/filters.rs) calcula a luminância com pesos inteiros da Rec. 709. Desligar o filtro volta às cores originais.
 
-A régua, a barra de dimensões e a indicação de tempo separam o que muda na imagem do que acontece no motor. A exportação, o histórico e os demais ajustes ainda estão em desenvolvimento.
+A régua, a barra de dimensões e a indicação de tempo separam o que muda na imagem do que acontece no motor. O histórico e os demais ajustes ainda estão em desenvolvimento.
+
+**Exportar** repete a edição na resolução original e baixa um PNG: `farol.jpg` vira `farol-grain.png`. Na tela, a edição usa uma prévia de até 1.280 px no lado maior.
 
 ## Status
 
@@ -35,7 +37,7 @@ Em desenvolvimento. Ainda não há versão publicada.
 
 ## Privacidade
 
-A foto aberta é lida e decodificada no próprio navegador e fica só na memória da aba. Antes de decodificar, o Grain confere o formato pela assinatura do arquivo (JPEG, PNG ou WebP estático), o tamanho (até 20 MB) e as dimensões (até 12 MP e 8.192 px por lado). A exportação sem metadados de localização é um objetivo para a primeira versão.
+A foto aberta é lida e decodificada no próprio navegador e fica só na memória da aba. Antes de decodificar, o Grain confere o formato pela assinatura do arquivo (JPEG, PNG ou WebP estático), o tamanho (até 20 MB) e as dimensões (até 12 MP e 8.192 px por lado). O PNG exportado é gerado a partir dos pixels editados e não leva os metadados da câmera, como a localização.
 
 ## Como rodar
 
@@ -54,7 +56,7 @@ Testes:
 
 ```
 cd engine && cargo test   # motor em Rust
-cd web && npm test        # leitura e validação de arquivos
+cd web && npm test        # arquivos, prévia e exportação
 ```
 
 ## Licença
