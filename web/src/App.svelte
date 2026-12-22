@@ -8,8 +8,11 @@
   import Notice from './lib/Notice.svelte'
   import { openFile, orientation } from './lib/files/open'
   import { ACCEPT } from './lib/files/validate'
+  import { download, encodePng, exportName } from './lib/files/export'
+  import { makePreview } from './lib/preview'
 
   let original = $state.raw<ImageData | null>(null)
+  let preview = $state.raw<ImageData | null>(null)
   let fileName = $state('')
   let mono = $state(false)
   let engineMs = $state<number | null>(null)
@@ -17,20 +20,24 @@
   let canvas = $state<HTMLCanvasElement>()
   let fileInput = $state<HTMLInputElement>()
   let opening = $state('')
-  let openError = $state('')
+  let noticeMessage = $state('')
+  let exporting = $state(false)
+  let status = $state('')
   let dragDepth = $state(0)
   let dragging = $derived(dragDepth > 0)
 
   let hasImage = $derived(original !== null)
 
-  // Histórico, ajustes e exportação ainda não estão ligados ao motor.
+  // Histórico e ajustes ainda não estão ligados ao motor.
   const controlsReady = false
 
   function show(pixels: ImageData, name: string) {
+    preview = makePreview(pixels)
     original = pixels
     fileName = name
     mono = false
-    openError = ''
+    noticeMessage = ''
+    status = ''
   }
 
   function openSample() {
@@ -40,13 +47,37 @@
   // Um erro mantém a foto anterior aberta.
   async function open(file: File) {
     opening = file.name
-    openError = ''
+    noticeMessage = ''
     try {
       const result = await openFile(file)
       if (result.ok) show(result.image.pixels, result.image.name)
-      else openError = result.message
+      else noticeMessage = result.message
     } finally {
       opening = ''
+    }
+  }
+
+  /** Aplica os ajustes atuais. Sempre parte dos pixels sem edição. */
+  function applyEdits(source: ImageData, applyMono: boolean): Promise<ImageData> {
+    return applyMono ? grayscale(source) : Promise.resolve(source)
+  }
+
+  // A exportação repete a edição na resolução original, não na da prévia.
+  async function exportPhoto() {
+    if (!original || exporting) return
+    const name = exportName(fileName)
+    exporting = true
+    noticeMessage = ''
+    status = `Exportando ${name}`
+    try {
+      const edited = await applyEdits(original, mono)
+      download(await encodePng(edited), name)
+      status = `Pronto. ${name} foi baixado.`
+    } catch {
+      status = ''
+      noticeMessage = `Não foi possível exportar ${name}. A edição continua aberta. Tente de novo.`
+    } finally {
+      exporting = false
     }
   }
 
@@ -76,7 +107,7 @@
     dragDepth = 0
     const files = event.dataTransfer!.files
     if (files.length > 1) {
-      openError = 'Solte uma foto por vez. O Grain edita uma imagem de cada vez.'
+      noticeMessage = 'Solte uma foto por vez. O Grain edita uma imagem de cada vez.'
       return
     }
     if (files[0]) open(files[0])
@@ -93,29 +124,25 @@
     if (file) open(file)
   }
 
-  // Redesenha a prévia sempre a partir do original.
+  // Redesenha a prévia sempre a partir dos pixels sem edição.
   $effect(() => {
-    const source = original
+    const source = preview
     const applyMono = mono
     if (!source || !canvas) return
 
     let stale = false
     const render = async () => {
       engineError = ''
-      let image = source
-      if (applyMono) {
-        const start = performance.now()
-        try {
-          image = await grayscale(source)
-        } catch (error) {
-          engineError = error instanceof Error ? error.message : String(error)
-          return
-        }
-        engineMs = performance.now() - start
-      } else {
-        engineMs = null
+      let image: ImageData
+      const start = performance.now()
+      try {
+        image = await applyEdits(source, applyMono)
+      } catch (error) {
+        if (!stale) engineError = error instanceof Error ? error.message : String(error)
+        return
       }
       if (stale || !canvas) return
+      engineMs = applyMono ? performance.now() - start : null
       canvas.width = image.width
       canvas.height = image.height
       canvas.getContext('2d')!.putImageData(image, 0, 0)
@@ -161,7 +188,9 @@
       <button class="ghost" disabled={!controlsReady}>Refazer</button>
     </nav>
 
-    <button class="primary export" disabled={!controlsReady}>Exportar</button>
+    <button class="primary export" disabled={!hasImage || exporting} onclick={exportPhoto}>
+      Exportar
+    </button>
   </header>
 
   <main class="workspace">
@@ -172,9 +201,9 @@
             <span class="rotulo">Soltar para abrir</span>
           </div>
         {/if}
-        {#if openError}
+        {#if noticeMessage}
           <div class="notice-slot">
-            <Notice message={openError} onclose={() => (openError = '')} />
+            <Notice message={noticeMessage} onclose={() => (noticeMessage = '')} />
           </div>
         {/if}
         {#if hasImage}
@@ -196,16 +225,21 @@
         {/if}
       </div>
 
+      <p class="status" role="status">{opening ? `Abrindo ${opening}` : status}</p>
+
       <footer class="statusbar rotulo">
         <span>Prévia</span>
         <span class="muted valor">
-          {original ? dimensions(original.width, original.height) : '—'}
+          {preview ? dimensions(preview.width, preview.height) : '—'}
         </span>
         {#if original}
+          {#if preview !== original}
+            <span>Original</span>
+            <span class="muted valor">{dimensions(original.width, original.height)}</span>
+          {/if}
           <span class="muted">{orientation(original.width, original.height)}</span>
         {/if}
         <span class="spacer"></span>
-        <span class="muted" aria-live="polite">{opening ? `Abrindo ${opening}` : ''}</span>
         {#if engineError}
           <span class="error" role="alert">{engineError}</span>
         {:else if engineMs !== null}
@@ -348,8 +382,8 @@
 
   .stage {
     display: grid;
-    grid-template-rows: 1fr auto;
-    gap: var(--space-3);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    gap: var(--space-2);
     min-height: 0;
   }
 
@@ -453,6 +487,12 @@
   .toggle:has(input:disabled) {
     opacity: 0.45;
     cursor: not-allowed;
+  }
+
+  .status {
+    margin: 0;
+    min-height: 1.5em;
+    font-size: var(--size-valor);
   }
 
   .statusbar {
